@@ -1,7 +1,7 @@
 import { Layout } from "@/components/layout/Layout";
 import { useGetShow, useGetTrendingShows, useListShows } from "@workspace/api-client-react";
 import { useRoute, Link } from "wouter";
-import { Star, Clock, Calendar, Tv2, Play, BookmarkPlus, Share2, ChevronRight } from "lucide-react";
+import { Star, Clock, Calendar, Tv2, Play, BookmarkPlus, Share2 } from "lucide-react";
 import { ShowCard, ShowCardSkeleton } from "@/components/shared/ShowCard";
 import { SkeletonDetailPage } from "@/components/shared/SkeletonCard";
 import { cn } from "@/lib/utils";
@@ -25,11 +25,14 @@ export function ShowDetail() {
   const [bookmarked, setBookmarked] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const { data: show, isLoading } = useGetShow(id, { query: { enabled: !!id } });
+  const { data: show, isLoading } = useGetShow(id, {
+    query: { queryKey: [`/api/shows/${id}`], enabled: !!id },
+  });
   const { data: trendingShows, isLoading: isLoadingTrending } = useGetTrendingShows({ limit: 8 });
+  const relatedParams = show ? { type: show.type, limit: 8 } : {};
   const { data: related, isLoading: isLoadingRelated } = useListShows(
-    show ? { type: show.type, limit: 8 } : {},
-    { query: { enabled: !!show } }
+    relatedParams,
+    { query: { queryKey: ["/api/shows", relatedParams], enabled: !!show } }
   );
 
   const handleShare = () => {
@@ -50,15 +53,6 @@ export function ShowDetail() {
       </Layout>
     );
   }
-
-  const episodeCount = show.episodes ?? 0;
-  const fakeEpisodes = show.type !== "movie" && episodeCount > 0
-    ? Array.from({ length: Math.min(episodeCount, 12) }, (_, i) => ({
-        ep: i + 1,
-        title: `Episode ${i + 1}`,
-        duration: show.duration ?? 24,
-      }))
-    : [];
 
   return (
     <Layout>
@@ -86,9 +80,12 @@ export function ShowDetail() {
             <div className="w-44 sm:w-52 lg:w-full mt-4 space-y-2.5">
               <Link href={`/watch/${show.id}`} className="block">
                 <button className="w-full flex items-center justify-center gap-2 py-3 bg-primary hover:bg-primary/90 text-black font-bold rounded-lg transition-all hover:scale-[1.02] shadow-lg shadow-primary/30 text-sm">
-                  <Play className="w-4 h-4 fill-current" /> Watch Now
+                  <Play className="w-4 h-4 fill-current" /> Open player
                 </button>
               </Link>
+              <p className="text-center text-[11px] leading-relaxed text-white/40">
+                Add a direct video link you’re authorized to use on the player page.
+              </p>
 
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -166,37 +163,6 @@ export function ShowDetail() {
               </h3>
               <p className="text-sm text-white/70 leading-relaxed">{show.description}</p>
             </div>
-
-            {/* Episodes */}
-            {fakeEpisodes.length > 0 && (
-              <div className="mb-8">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-sm font-bold text-white/90 flex items-center gap-2 uppercase tracking-wider">
-                    <div className="w-1 h-4 bg-primary rounded-full" />
-                    Episodes
-                  </h3>
-                  {show.episodes && show.episodes > 12 && (
-                    <span className="text-xs text-white/40">12 of {show.episodes}</span>
-                  )}
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {fakeEpisodes.map((ep) => (
-                    <Link key={ep.ep} href={`/watch/${show.id}`}>
-                      <div className="flex items-center gap-3 px-3.5 py-2.5 bg-white/[0.03] hover:bg-white/[0.07] border border-white/5 hover:border-white/15 rounded-lg cursor-pointer transition-all group">
-                        <div className="w-8 h-8 bg-white/5 group-hover:bg-primary/20 rounded-md flex items-center justify-center flex-shrink-0 transition-colors">
-                          <Play className="w-3.5 h-3.5 text-white/50 group-hover:text-primary fill-current transition-colors" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-white/85 group-hover:text-white transition-colors truncate">{ep.title}</p>
-                          <p className="text-[11px] text-white/40">{ep.duration} min</p>
-                        </div>
-                        <ChevronRight className="w-4 h-4 text-white/20 group-hover:text-white/60 flex-shrink-0 transition-colors" />
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
 
             {/* More Like This */}
             {!isLoadingRelated && related?.shows && related.shows.filter((s) => s.id !== show.id).length > 0 && (
